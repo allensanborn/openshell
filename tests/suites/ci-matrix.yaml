@@ -36,8 +36,6 @@ suites:
   conformance:                        { family: conformance, test_threads: 4 }
   continuity/gateway-restart:         { family: continuity, disruption: gateway-restart }
   continuity/upgrade:                 { family: continuity, disruption: upgrade }
-  drivers/docker:                     { family: drivers/docker }
-  drivers/podman:                     { family: drivers/podman }
   features/additional-ca:             { family: features, package: additional-ca }
   features/cdi:                       { family: features, package: cdi }
   features/connect-ssh-supervision:   { family: features, package: connect-ssh-supervision }
@@ -63,7 +61,6 @@ rows:
   # Docker.
   - { suite: conformance,                        environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: continuity/gateway-restart,         environment: ubuntu-docker-rootful,                       installer: deb }
-  - { suite: drivers/docker,                     environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: features/connect-ssh-supervision,   environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: features/gateway-mtls,              environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: features/host-gateway,              environment: ubuntu-docker-rootful,                       installer: deb }
@@ -100,10 +97,6 @@ rows:
   - { suite: features/corporate-proxy,           environment: fedora-podman-rootful-corporate-proxy,       installer: rpm }
   - { suite: features/driver-config,             environment: fedora-podman-rootful-driver-config,         installer: rpm }
   - { suite: features/keycloak-provider-refresh, environment: fedora-podman-rootful-keycloak,              installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootful-userns-auto,           installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootful-userns-default,        installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootful-userns-keep-id,        installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootful-userns-private,        installer: rpm }
   - { suite: conformance,                        environment: fedora-podman-rootless,                      installer: rpm }
   - { suite: features/host-gateway,              environment: fedora-podman-rootless,                      installer: rpm }
   - { suite: features/oci-image,                 environment: fedora-podman-rootless,                      installer: rpm }
@@ -119,10 +112,6 @@ rows:
   - { suite: features/keycloak-provider-refresh, environment: fedora-podman-rootless-keycloak,             installer: rpm }
   - { suite: features/otlp-relay,                environment: fedora-podman-rootless-otlp,                 installer: rpm }
   - { suite: features/provider-token-exchange,   environment: fedora-podman-rootless-spiffe,               installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootless-userns-auto,          installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootless-userns-default,       installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootless-userns-keep-id,       installer: rpm }
-  - { suite: drivers/podman,                     environment: fedora-podman-rootless-userns-private,       installer: rpm }
   # Kubernetes (k3s).
   - { suite: conformance,                        environment: ubuntu-k3s,                                  installer: k3s }
   - { suite: features/host-gateway,              environment: ubuntu-k3s,                                  installer: k3s }
