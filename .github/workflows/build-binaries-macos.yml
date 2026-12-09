@@ -45,12 +45,6 @@ jobs:
           - package: openshell-gateway
             binary: openshell-gateway
             triple: aarch64-apple-darwin
-          - package: openshell-driver-podman
-            binary: openshell-driver-podman
-            triple: aarch64-apple-darwin
-          - package: openshell-driver-docker
-            binary: openshell-driver-docker
-            triple: aarch64-apple-darwin
           - package: openshell-supervisor
             binary: openshell-supervisor
             triple: aarch64-apple-darwin
@@ -73,3 +67,25 @@ jobs:
           cargo-version: ${{ inputs.cargo-version }}
           supervisor-image-tag: ${{ inputs.supervisor-image-tag }}
           extra-cargo-flags: ${{ (matrix.package == 'openshell-gateway' || matrix.package == 'openshell-supervisor') && inputs.experimental && '--features experimental' || '' }}
+
+  # Placeholders: the drivers moved to ai-openshell/desktop (ai-openshell/openshell#6042).
+  drivers:
+    name: ${{ matrix.binary }} placeholder (${{ matrix.triple }})
+    strategy:
+      matrix:
+        include:
+          - binary: openshell-driver-podman
+            triple: aarch64-apple-darwin
+          - binary: openshell-driver-docker
+            triple: aarch64-apple-darwin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.checkout-ref || github.sha }}
+      - uses: ./.github/actions/driver-placeholder
+        with:
+          binary: ${{ matrix.binary }}
+          triple: ${{ matrix.triple }}

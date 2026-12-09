@@ -128,11 +128,9 @@ jobs:
     timeout-minutes: 60
     steps: *build_steps
 
+  # Placeholder: the driver moved to ai-openshell/desktop (ai-openshell/openshell#6042).
   podman-driver:
     name: openshell-driver-podman (${{ matrix.triple }})
-    env:
-      PACKAGE: openshell-driver-podman
-      BINARY: openshell-driver-podman
     strategy:
       matrix:
         include:
@@ -142,13 +140,18 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    steps: *build_steps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.checkout-ref || github.sha }}
+      - uses: ./.github/actions/driver-placeholder
+        with:
+          binary: openshell-driver-podman
+          triple: ${{ matrix.triple }}
 
   docker-driver:
     name: openshell-driver-docker (${{ matrix.triple }})
-    env:
-      PACKAGE: openshell-driver-docker
-      BINARY: openshell-driver-docker
     strategy:
       matrix:
         include:
@@ -158,14 +161,18 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    steps: *build_steps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.checkout-ref || github.sha }}
+      - uses: ./.github/actions/driver-placeholder
+        with:
+          binary: openshell-driver-docker
+          triple: ${{ matrix.triple }}
 
   vm-init:
     name: openshell-vm-init (${{ matrix.triple }})
-    env:
-      PACKAGE: openshell-driver-vm
-      BINARY: openshell-vm-init
-      EXTRA_CARGO_FLAGS: --no-default-features
     strategy:
       matrix:
         include:
@@ -175,4 +182,12 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    steps: *build_steps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.checkout-ref || github.sha }}
+      - uses: ./.github/actions/driver-placeholder
+        with:
+          binary: openshell-vm-init
+          triple: ${{ matrix.triple }}

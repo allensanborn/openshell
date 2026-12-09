@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Driver Placeholder
+description: >-
+  Upload a stub for a compute driver binary that core no longer builds. The
+  stub prints an error and exits non-zero, so a package or release that
+  includes it fails loudly instead of shipping a driver that does not work.
+  Remove this action when packaging takes the binaries from
+  ai-openshell/desktop (ai-openshell/openshell#6042).
+
+inputs:
+  binary:
+    description: Binary name the packaging expects
+    required: true
+  triple:
+    description: Rust target triple, used in the artifact name and path
+    required: true
+  artifact-name:
+    description: GitHub artifact name
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Write the ${{ inputs.binary }} placeholder
+      shell: bash
+      env:
+        INPUTS_BINARY: ${{ inputs.binary }}
+        INPUTS_TRIPLE: ${{ inputs.triple }}
+      run: |
+        dir="target/${INPUTS_TRIPLE}/release"
+        mkdir -p "$dir"
+        cat > "${dir}/${INPUTS_BINARY}" <<STUB
+        #!/bin/sh
+        echo "error: ${INPUTS_BINARY} is a placeholder. OpenShell core no longer builds this driver; it moved to ai-openshell/desktop. Packaging must take it from there (https://github.com/ai-openshell/openshell/issues/6042)." >&2
+        exit 1
+        STUB
+        sed -i.bak 's/^[[:space:]]*//' "${dir}/${INPUTS_BINARY}" && rm "${dir}/${INPUTS_BINARY}.bak"
+        chmod +x "${dir}/${INPUTS_BINARY}"
+        echo "::warning title=Placeholder driver::${INPUTS_BINARY} is a placeholder; see ai-openshell/openshell#6042"
+
+    - name: Upload ${{ inputs.binary }} placeholder
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      with:
+        name: ${{ inputs.artifact-name || format('{0}-{1}', inputs.binary, inputs.triple) }}
+        path: target/${{ inputs.triple }}/release/${{ inputs.binary }}
+        compression-level: 0
+        retention-days: 5
+        if-no-files-found: error
