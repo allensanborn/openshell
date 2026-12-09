@@ -918,7 +918,13 @@ gh() {
     api:*)
       case "$*" in
         *"git/matching-refs/tags/v"*)
-          printf '%s\n' v2.0.0-pre.1 v1.0.0-pre.2 v0.1.0-pre.9
+          printf '%s\n' v3.0.0-pre.1 v2.0.0-pre.1 v1.0.0-pre.2 v0.1.0-pre.9
+          ;;
+        *"?name=openshell-v3.0.0-pre.1-linux-amd64-deb"*)
+          [ "${MOCK_NO_PRERELEASE:-0}" = "1" ] || printf '101\n'
+          ;;
+        *"?name=openshell-v1.0.0-pre.2-linux-x86_64-rpm"*)
+          [ "${MOCK_NO_PRERELEASE:-0}" = "1" ] || printf '101\n'
           ;;
         *"?name=openshell-v2.0.0-pre.1-linux-amd64-deb"*)
           [ "${MOCK_NO_PRERELEASE:-0}" = "1" ] || printf '999\n'
@@ -973,6 +979,11 @@ if ! grep -Fq 'actions/artifacts?name=openshell-v1.0.0-pre.2-linux-amd64-deb' "$
   cat "$mock_gh_log" >&2
   exit 1
 fi
+if ! grep -Fq 'name=openshell-v1.0.0-pre.2-linux-x86_64-rpm' "$mock_gh_log"; then
+  echo "FAIL: pre alias did not require the rpm artifact" >&2
+  cat "$mock_gh_log" >&2
+  exit 1
+fi
 if ! grep -Fq 'actions/runs/999' "$mock_gh_log" ||
   ! grep -Fq 'actions/runs/101' "$mock_gh_log"; then
   echo "FAIL: pre alias did not skip an unrelated workflow" >&2
@@ -1009,6 +1020,43 @@ if ! grep -Fq 'no unexpired prerelease artifacts found' "$err"; then
   cat "$err" >&2
   exit 1
 fi
+
+# Stable releases: only a release whose checksums list both a deb and an rpm
+# for this host is selected; earlier releases are tried when the latest has none.
+stable_checksums_dir="${tmpdir}/stable-checksums"
+mkdir -p "$stable_checksums_dir/v2.0.0" "$stable_checksums_dir/v1.2.0" "$stable_checksums_dir/v1.1.0" "$stable_checksums_dir/v1.0.0"
+printf 'aa  openshell-x86_64-unknown-linux-musl.tar.gz\n' >"$stable_checksums_dir/v2.0.0/checksums"
+printf 'aa  openshell_1.2.0_amd64.deb\n' >"$stable_checksums_dir/v1.2.0/checksums"
+printf 'aa  openshell_1.1.0_amd64.deb\naa  openshell-1.1.0-1.x86_64.rpm\n' >"$stable_checksums_dir/v1.1.0/checksums"
+printf 'aa  openshell_1.0.0_amd64.deb\naa  openshell-1.0.0-1.x86_64.rpm\n' >"$stable_checksums_dir/v1.0.0/checksums"
+(
+  download() {
+    _tag="${1#"${GITHUB_URL}"/releases/download/}"
+    _tag="${_tag%%/*}"
+    [ -f "$stable_checksums_dir/$_tag/checksums" ] || return 1
+    cp "$stable_checksums_dir/$_tag/checksums" "$2"
+  }
+  list_stable_release_tags() {
+    printf '%s\n' v2.0.0 v1.2.0 v1.1.0 v1.0.0
+  }
+  info() { :; }
+
+  selected="$(select_package_release_tag v2.0.0)"
+  if [ "$selected" != "v1.1.0" ]; then
+    echo "FAIL: stable selection chose ${selected}, expected v1.1.0 (deb without rpm must be skipped)" >&2
+    exit 1
+  fi
+  selected="$(select_package_release_tag v1.0.0)"
+  if [ "$selected" != "v1.0.0" ]; then
+    echo "FAIL: stable selection did not keep a latest release that has packages" >&2
+    exit 1
+  fi
+  list_stable_release_tags() { printf '%s\n' v2.0.0 v1.2.0; }
+  if (select_package_release_tag v2.0.0) >"$out" 2>"$err"; then
+    echo "FAIL: stable selection should fail when no release has deb and rpm packages" >&2
+    exit 1
+  fi
+)
 
 RELEASE_TAG=v0.1.0-pre.9
 prerelease_tmp="${tmpdir}/prerelease"

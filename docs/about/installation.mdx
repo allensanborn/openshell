@@ -18,7 +18,7 @@ On Linux or macOS, install the CLI, policy prover, and a local gateway with one 
 curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | sh
 ```
 
-The script picks a package for your platform and starts the gateway. Confirm the CLI can reach it:
+The script picks a package for your platform and starts the gateway. On Linux, it installs the latest release that publishes both a Debian and an RPM package for your architecture, which may be older than the newest release. Confirm the CLI can reach it:
 
 ```shell
 openshell status
@@ -38,7 +38,7 @@ curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install
   OPENSHELL_VERSION=pre sh
 ```
 
-The installer checks prerelease tags from newest to oldest, selects an unexpired published package for the current platform, and downloads only that artifact. The selected candidate may still be qualifying or may have failed qualification. Installed packages keep the candidate's exact version, such as `0.1.0-pre.3`. Prerelease tags do not create entries on the GitHub Releases page. On Linux, explicit release tags use Debian or RPM packages, as do prereleases by default. Set `OPENSHELL_INSTALL_METHOD=snap` with `OPENSHELL_VERSION=pre` to track the newest published prerelease snap in `latest/beta`. Beta publication runs alongside qualification, so the channel may contain a candidate that later fails qualification.
+The installer checks prerelease tags from newest to oldest, selects the newest tag that has unexpired deb and rpm artifacts for the current platform, and downloads only the artifact for your package manager. The selected candidate may still be qualifying or may have failed qualification. Installed packages keep the candidate's exact version, such as `0.1.0-pre.3`. Prerelease tags do not create entries on the GitHub Releases page. On Linux, explicit release tags use Debian or RPM packages, as do prereleases by default. Set `OPENSHELL_INSTALL_METHOD=snap` with `OPENSHELL_VERSION=pre` to track the newest published prerelease snap in `latest/beta`. Beta publication runs alongside qualification, so the channel may contain a candidate that later fails qualification.
 
 The rolling [`dev` release](https://github.com/ai-openshell/openshell/releases/tag/dev) does not require GitHub authentication:
 

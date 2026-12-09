@@ -69,7 +69,10 @@ ENVIRONMENT VARIABLES:
 
 NOTES:
     When OPENSHELL_VERSION is unset, this resolves the latest tagged release
-    from ${GITHUB_URL}/releases/latest.
+    from ${GITHUB_URL}/releases/latest. For deb and rpm installs, a release
+    qualifies only if it publishes both a deb and an rpm package for the host;
+    otherwise the newest earlier release that does is used. The same rule
+    applies to OPENSHELL_VERSION=pre.
 
     Linux installs the Debian package on amd64/arm64 or the RPM packages on
     x86_64/aarch64, depending on the host package manager. Set
@@ -429,14 +432,120 @@ resolve_release_tag() {
     error "could not determine latest release version (resolved URL: ${_resolved})"
   fi
 
+  if uses_linux_native_packages; then
+    _version="$(select_package_release_tag "$_version")" || exit 1
+  fi
+
   echo "$_version"
+}
+
+uses_linux_native_packages() {
+  [ "$PLATFORM" = "linux" ] || return 1
+  case "$(linux_package_method)" in
+    deb | rpm) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Prints the deb and rpm architecture names for this host, or fails when no
+# packages are published for it.
+host_package_arches() {
+  case "$(uname -m)" in
+    x86_64 | amd64) echo "amd64 x86_64" ;;
+    aarch64 | arm64) echo "arm64 aarch64" ;;
+    *) return 1 ;;
+  esac
+}
+
+# A release qualifies only when its checksums list both a Debian package and
+# an RPM package for this host.
+release_has_packages() {
+  _hp_tag="$1"
+  _hp_arches="$(host_package_arches)" || return 1
+  _hp_sums="$(mktemp)"
+  if ! download "${GITHUB_URL}/releases/download/${_hp_tag}/${CHECKSUMS_NAME}" "$_hp_sums" 2>/dev/null; then
+    rm -f "$_hp_sums"
+    return 1
+  fi
+  _hp_ok=1
+  if [ -n "$(find_deb_asset "$_hp_sums" "${_hp_arches%% *}")" ] &&
+    [ -n "$(find_rpm_asset "$_hp_sums" "${_hp_arches##* }" openshell)" ]; then
+    _hp_ok=0
+  fi
+  rm -f "$_hp_sums"
+  return "$_hp_ok"
+}
+
+list_stable_release_tags() {
+  curl -fLsS --retry 3 --max-redirs 5 "${GITHUB_URL}/releases.atom" |
+    sed -n 's|.*/releases/tag/\([^"<]*\)".*|\1|p' |
+    grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true
+}
+
+# Prints the latest release that publishes both deb and rpm packages, starting
+# from the latest stable release and walking back through earlier ones.
+select_package_release_tag() {
+  _sp_latest="$1"
+  if release_has_packages "$_sp_latest"; then
+    echo "$_sp_latest"
+    return 0
+  fi
+
+  info "release ${_sp_latest} has no deb and rpm packages; looking for an earlier release..."
+  for _sp_tag in $(list_stable_release_tags); do
+    [ "$_sp_tag" = "$_sp_latest" ] && continue
+    info "checking ${_sp_tag}..."
+    if release_has_packages "$_sp_tag"; then
+      info "using ${_sp_tag}, the latest release with deb and rpm packages"
+      echo "$_sp_tag"
+      return 0
+    fi
+  done
+
+  error "no recent release includes both deb and rpm packages; set OPENSHELL_INSTALL_METHOD=snap or OPENSHELL_VERSION to a specific tag"
+}
+
+# Succeeds when an unexpired artifact named "openshell-<tag>-<platform>" exists
+# that was published by a release workflow run.
+prerelease_artifact_published() {
+  _pa_name="openshell-$1-$2"
+  _pa_runs="$(gh api \
+    "repos/${REPO}/actions/artifacts?name=${_pa_name}&per_page=100" \
+    --jq '[.artifacts[] | select(.expired == false)] |
+      sort_by(.created_at) | reverse | .[] | .workflow_run.id')" || {
+    error "failed to find prerelease artifact ${_pa_name}"
+  }
+
+  for _pa_run in $_pa_runs; do
+    # Packages are published before qualification; a failed or running
+    # qualification must not hide an already-published candidate.
+    _pa_workflow="$(gh api "repos/${REPO}/actions/runs/${_pa_run}" --jq '
+      (.path | split("@")[0]) |
+      . == ".github/workflows/release-prerelease.yml" or
+      . == ".github/workflows/release-tag.yml"')" || {
+      error "failed to check prerelease workflow run ${_pa_run}"
+    }
+    if [ "$_pa_workflow" = "true" ]; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 resolve_latest_prerelease_tag() {
   require_prerelease_github_access
 
   info "resolving latest prerelease..."
-  _artifact_platform="$(prerelease_artifact_platform)"
+  # Linux package installs need both the deb and rpm artifacts.
+  if uses_linux_native_packages; then
+    case "$(uname -m)" in
+      x86_64 | amd64) _artifact_platforms="linux-amd64-deb linux-x86_64-rpm" ;;
+      aarch64 | arm64) _artifact_platforms="linux-arm64-deb linux-aarch64-rpm" ;;
+      *) error "no prerelease artifact is available for ${PLATFORM}/$(uname -m)" ;;
+    esac
+  else
+    _artifact_platforms="$(prerelease_artifact_platform)"
+  fi
   _release_tags="$(gh api "repos/${REPO}/git/matching-refs/tags/v" --jq '
     [.[].ref | sub("^refs/tags/"; "") |
       select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+-pre\\.[1-9][0-9]*$"))] |
@@ -447,29 +556,18 @@ resolve_latest_prerelease_tag() {
   }
 
   for _tag in $_release_tags; do
-    _artifact_name="openshell-${_tag}-${_artifact_platform}"
-    info "checking ${_tag} for ${_artifact_platform}..."
-    _run_ids="$(gh api \
-      "repos/${REPO}/actions/artifacts?name=${_artifact_name}&per_page=100" \
-      --jq '[.artifacts[] | select(.expired == false)] |
-        sort_by(.created_at) | reverse | .[] | .workflow_run.id')" || {
-      error "failed to find prerelease artifact ${_artifact_name}"
-    }
-
-    for _run_id in $_run_ids; do
-      # Packages are published before qualification; a failed or running
-      # qualification must not hide an already-published candidate.
-      _release_workflow="$(gh api "repos/${REPO}/actions/runs/${_run_id}" --jq '
-        (.path | split("@")[0]) |
-        . == ".github/workflows/release-prerelease.yml" or
-        . == ".github/workflows/release-tag.yml"')" || {
-        error "failed to check prerelease workflow run ${_run_id}"
+    info "checking ${_tag} for ${_artifact_platforms}..."
+    _all_published=1
+    for _platform in $_artifact_platforms; do
+      prerelease_artifact_published "$_tag" "$_platform" || {
+        _all_published=0
+        break
       }
-      if [ "$_release_workflow" = "true" ]; then
-        printf '%s\n' "$_tag"
-        return 0
-      fi
     done
+    if [ "$_all_published" = "1" ]; then
+      printf '%s\n' "$_tag"
+      return 0
+    fi
   done
 
   error "no unexpired prerelease artifacts found"
