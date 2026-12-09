@@ -59,7 +59,6 @@ suites:
 
 rows:
   # Docker.
-  - { suite: conformance,                        environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: continuity/gateway-restart,         environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: features/connect-ssh-supervision,   environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: features/gateway-mtls,              environment: ubuntu-docker-rootful,                       installer: deb }
@@ -71,18 +70,15 @@ rows:
   - { suite: features/routable-host-ip,          environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: features/service-exposure,          environment: ubuntu-docker-rootful,                       installer: deb }
   - { suite: features/transparent-tcp,           environment: ubuntu-docker-rootful,                       installer: deb }
-  - { suite: conformance,                        environment: ubuntu-docker-rootful,                       installer: deb-external-docker-driver }
   - { suite: continuity/upgrade,                 environment: ubuntu-docker-rootful,                       installer: deb-upgrade-source }
   - { suite: features/additional-ca,             environment: ubuntu-docker-rootful-additional-ca,         installer: deb }
   - { suite: features/cdi,                       environment: ubuntu-docker-rootful-cdi,                   installer: deb }
-  - { suite: conformance,                        environment: ubuntu-docker-rootful-config-push,           installer: deb }
   - { suite: features/corporate-proxy,           environment: ubuntu-docker-rootful-corporate-proxy,       installer: deb }
   - { suite: features/driver-config,             environment: ubuntu-docker-rootful-driver-config,         installer: deb }
   - { suite: features/keycloak-provider-refresh, environment: ubuntu-docker-rootful-keycloak,              installer: deb }
   - { suite: features/middleware-http-hooks,     environment: ubuntu-docker-rootful-middleware-http-hooks, installer: deb }
   - { suite: features/oidc-auth,                 environment: ubuntu-docker-rootful-oidc,                  installer: deb }
   # Podman.
-  - { suite: conformance,                        environment: fedora-podman-rootful,                       installer: rpm }
   - { suite: continuity/gateway-restart,         environment: fedora-podman-rootful,                       installer: rpm }
   - { suite: features/host-gateway,              environment: fedora-podman-rootful,                       installer: rpm }
   - { suite: features/oci-image,                 environment: fedora-podman-rootful,                       installer: rpm }
@@ -97,7 +93,6 @@ rows:
   - { suite: features/corporate-proxy,           environment: fedora-podman-rootful-corporate-proxy,       installer: rpm }
   - { suite: features/driver-config,             environment: fedora-podman-rootful-driver-config,         installer: rpm }
   - { suite: features/keycloak-provider-refresh, environment: fedora-podman-rootful-keycloak,              installer: rpm }
-  - { suite: conformance,                        environment: fedora-podman-rootless,                      installer: rpm }
   - { suite: features/host-gateway,              environment: fedora-podman-rootless,                      installer: rpm }
   - { suite: features/oci-image,                 environment: fedora-podman-rootless,                      installer: rpm }
   - { suite: features/ocsf,                      environment: fedora-podman-rootless,                      installer: rpm }

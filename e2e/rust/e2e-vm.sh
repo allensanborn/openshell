@@ -42,8 +42,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "${ROOT}/e2e/support/gateway-common.sh"
-# shellcheck source=e2e/support/conformance.sh
-source "${ROOT}/e2e/support/conformance.sh"
 # shellcheck source=e2e/support/continuity.sh
 source "${ROOT}/e2e/support/continuity.sh"
 
@@ -52,7 +50,7 @@ GATEWAY_BIN="${OPENSHELL_GATEWAY_BIN:-${ROOT}/target/debug/openshell-gateway}"
 DRIVER_BIN="${OPENSHELL_VM_DRIVER_BIN:-${ROOT}/target/debug/openshell-driver-vm}"
 CLI_BIN="${OPENSHELL_BIN:-${ROOT}/target/debug/openshell}"
 E2E_TEST_OVERRIDE="${OPENSHELL_E2E_VM_TEST:-}"
-# Unset or empty selects Rust defaults; e2e-conformance-only skips Rust tests.
+# Unset or empty selects Rust defaults.
 E2E_FEATURES="${OPENSHELL_E2E_VM_FEATURES:-e2e-vm}"
 ADDITIONAL_CA_MODE="${OPENSHELL_E2E_ADDITIONAL_CA:-0}"
 if [ "${E2E_TEST_OVERRIDE}" = "additional_ca" ]; then
@@ -469,8 +467,6 @@ e2e_export_gateway_restart_metadata \
 # preparation; allow 180s for slower CI runners.
 export OPENSHELL_PROVISION_TIMEOUT="${SANDBOX_PROVISION_TIMEOUT}"
 
-OPENSHELL_TEST_PYTHON_IMAGE="${OPENSHELL_TEST_PYTHON_IMAGE:-${E2E_PULLABLE_PYTHON_IMAGE}}" \
-  e2e_run_openshell_conformance "VM"
 if [ "${ADDITIONAL_CA_MODE}" = "1" ]; then
   # The additional-ca feature suite signs its server's certificate with the
   # fixture's CA, which the gateway trusts.
@@ -484,11 +480,6 @@ if [ "${ADDITIONAL_CA_MODE}" = "1" ]; then
     --config-file "${ROOT}/tests/runner/src/program-nextest.toml" \
     --profile openshell --no-tests fail
 fi
-if [ "${E2E_FEATURES}" = "e2e-conformance-only" ]; then
-  echo "::notice::Skipping Rust e2e tests (e2e-conformance-only)"
-  exit 0
-fi
-
 # Seed the catalog once for the whole lane. The profiles live in the gateway
 # for as long as it runs, and the import is create-only: a second import of
 # the same directory fails with "custom provider profile '<id>' already

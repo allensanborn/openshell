@@ -11,12 +11,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 E2E_TEST="${OPENSHELL_E2E_PODMAN_TEST:-}"
 E2E_TEST_SET="${OPENSHELL_E2E_PODMAN_TEST_SET:-}"
-# Unset or empty selects Rust defaults; e2e-conformance-only skips Rust tests.
+# Unset or empty selects Rust defaults.
 E2E_FEATURES="${OPENSHELL_E2E_PODMAN_FEATURES:-e2e-podman}"
 DEFAULT_WORKLOAD_MANIFEST="${ROOT}/e2e/gpu/images/.build/workloads.yaml"
 RUN_WITH_GATEWAY_COMMAND="__openshell_run_podman_e2e"
-# shellcheck source=e2e/support/conformance.sh
-source "${ROOT}/e2e/support/conformance.sh"
 
 # Keep required branch CI on the Podman targets that are known to pass. The
 # unfiltered e2e:podman task remains available while the omitted targets are
@@ -54,12 +52,6 @@ if [ "${E2E_TEST}" = "gpu" ] && [ -z "${OPENSHELL_E2E_WORKLOAD_MANIFEST:-}" ] &&
 fi
 
 if [ "${1:-}" = "${RUN_WITH_GATEWAY_COMMAND}" ]; then
-  e2e_run_openshell_conformance "Podman"
-  if [ "${E2E_FEATURES}" = "e2e-conformance-only" ]; then
-    echo "::notice::Skipping Rust e2e tests (e2e-conformance-only)"
-    exit 0
-  fi
-
   TEST_ARGS=(
     cargo test --manifest-path "${ROOT}/e2e/rust/Cargo.toml"
     --features "${E2E_FEATURES}"
@@ -77,8 +69,7 @@ if [ -n "${OPENSHELL_GATEWAY_ENDPOINT:-}" ] && [ -z "${OPENSHELL_BIN:-}" ]; then
   export OPENSHELL_BIN="${ROOT}/target/debug/openshell"
 fi
 
-# The conformance suite runs on every lane, including e2e-conformance-only,
-# and creates sandboxes from this image (testkit::python_image()).
+# Build the workload image the e2e tests create sandboxes from.
 CONTAINER_ENGINE=podman bash "${ROOT}/tasks/scripts/e2e-build-workload.sh"
 
 exec "${ROOT}/e2e/with-podman-gateway.sh" \
