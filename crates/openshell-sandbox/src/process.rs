@@ -80,7 +80,7 @@ pub(crate) fn prepare_child_sandbox(
     workdir: Option<&str>,
     runtime_read_only: &[PathBuf],
 ) -> Result<Option<sandbox::linux::PreparedSandbox>> {
-    let effective_policy = policy_with_runtime_read_only(policy, runtime_read_only);
+    let effective_policy = policy_with_runtime_read_only(policy, workdir, runtime_read_only);
     let prepared = sandbox::linux::prepare_capability_free(&effective_policy, workdir)?;
     Ok(Some(prepared))
 }
@@ -88,9 +88,21 @@ pub(crate) fn prepare_child_sandbox(
 #[cfg(target_os = "linux")]
 fn policy_with_runtime_read_only(
     policy: &SandboxPolicy,
+    workdir: Option<&str>,
     runtime_read_only: &[PathBuf],
 ) -> SandboxPolicy {
     let mut effective_policy = policy.clone();
+    // A policy that configures no filesystem paths gets no user Landlock
+    // ruleset, so the runtime CA files are readable already. Adding them would
+    // build a ruleset holding only these paths, which denies everything else,
+    // including executing the workload's entrypoint.
+    let filesystem = &policy.filesystem;
+    let configures_paths = !filesystem.read_only.is_empty()
+        || !filesystem.read_write.is_empty()
+        || (filesystem.include_workdir && workdir.is_some());
+    if !configures_paths {
+        return effective_policy;
+    }
     for path in runtime_read_only {
         if !effective_policy.filesystem.read_only.contains(path) {
             effective_policy.filesystem.read_only.push(path.clone());
@@ -2077,6 +2089,7 @@ mod tests {
 
         let effective = policy_with_runtime_read_only(
             &policy,
+            None,
             &[certificate.clone(), bundle.clone(), certificate.clone()],
         );
 
@@ -2085,6 +2098,26 @@ mod tests {
             effective.filesystem.read_only,
             vec![PathBuf::from("/usr"), certificate, bundle]
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn runtime_ca_paths_do_not_create_a_ruleset_for_a_policy_without_paths() {
+        // A Cedar policy without filesystem or network permits has no paths.
+        // The CA files alone must not become a ruleset that hides /usr.
+        let mut policy = policy_with_process(ProcessPolicy::default());
+        policy.filesystem.read_only.clear();
+        policy.filesystem.read_write.clear();
+        policy.filesystem.include_workdir = false;
+        let certificate = PathBuf::from(format!(
+            "{}/ca.crt",
+            openshell_sandbox_backend::SUPERVISOR_CA_RUNTIME_DIR
+        ));
+
+        let effective = policy_with_runtime_read_only(&policy, Some("/sandbox"), &[certificate]);
+
+        assert!(effective.filesystem.read_only.is_empty());
+        assert!(effective.filesystem.read_write.is_empty());
     }
 
     #[cfg(target_os = "linux")]
@@ -2112,6 +2145,9 @@ mod tests {
         policy.landlock = LandlockPolicy {
             compatibility: openshell_core::policy::LandlockCompatibility::HardRequirement,
         };
+        // The CA paths join a policy that already restricts the filesystem; a
+        // policy without paths gets no ruleset (see the test above).
+        policy.filesystem.read_only = vec![PathBuf::from("/usr")];
         let runtime_paths =
             ca_runtime_read_only_paths(Some(&(certificate.clone(), bundle.clone())));
         let prepared = prepare_child_sandbox(&policy, root.path().to_str(), &runtime_paths)
