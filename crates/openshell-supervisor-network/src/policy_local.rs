@@ -605,6 +605,24 @@ fn collect_shorthand_log_files(log_dir: &Path, max_files: usize) -> std::io::Res
 }
 
 async fn submit_proposal(ctx: &PolicyLocalContext, body: &[u8]) -> (u16, serde_json::Value) {
+    // A proposal adds YAML network rules, and a sandbox uses exactly one policy
+    // format, so the gateway's merge would fail. Refuse it here, with a reason
+    // the agent can act on, instead of letting it fail inside the merge.
+    if ctx
+        .current_policy
+        .read()
+        .await
+        .as_ref()
+        .is_some_and(|policy| policy.is_cedar())
+    {
+        return (
+            409,
+            serde_json::json!({
+                "error": "proposals_unsupported_for_cedar",
+                "detail": "this sandbox's policy is written in Cedar, and agent proposals add YAML network rules; ask an operator to edit the Cedar policy and apply it with `openshell policy set`"
+            }),
+        );
+    }
     let Some(gateway) = ctx.gateway.as_ref() else {
         return (
             503,
@@ -1980,6 +1998,26 @@ mod tests {
         let body: serde_json::Value = serde_json::from_str(body).unwrap();
         assert_eq!(body["format"], "yaml");
         assert!(body["policy_yaml"].as_str().unwrap().contains("version: 1"));
+    }
+
+    #[tokio::test]
+    async fn submit_proposal_refuses_a_cedar_sandbox_with_a_clear_error() {
+        let ctx = PolicyLocalContext::new(
+            Some(
+                openshell_policy::cedar_sandbox_policy(
+                    "permit (principal, action, resource);\n".to_string(),
+                )
+                .unwrap(),
+            ),
+            None,
+            None,
+            AgentProposals::new(true),
+            test_workspace_rx(),
+        );
+
+        let (status, payload) = route_request(&ctx, "POST", ROUTE_PROPOSALS, b"{}").await;
+        assert_eq!(status, 409);
+        assert_eq!(payload["error"], "proposals_unsupported_for_cedar");
     }
 
     #[test]

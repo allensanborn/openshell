@@ -73,6 +73,8 @@ so the agent can find and use it:
 - Instructions in the response to each denied HTTP request on an inspected
   endpoint, which point the agent to the guide and the API.
 
+Proposals add network rules in the YAML policy format, so the policy advisor works only with sandboxes whose policy is YAML. On a sandbox whose policy is written in Cedar, `POST /v1/proposals` returns `409` with the error `proposals_unsupported_for_cedar`; edit the Cedar policy and apply it with `openshell policy set` instead.
+
 ## Enable the Policy Advisor
 
 The `agent_policy_proposals_enabled` setting turns the policy advisor on or off.
