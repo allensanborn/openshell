@@ -400,11 +400,14 @@ async fn current_policy_response(ctx: &PolicyLocalContext) -> (u16, serde_json::
         );
     };
 
+    // A Cedar policy serializes as its Cedar source. The key stays `policy_yaml`
+    // for existing clients; `format` tells them which language the text is in.
+    let format = if policy.is_cedar() { "cedar" } else { "yaml" };
     match openshell_policy::serialize_sandbox_policy(&policy) {
         Ok(policy_yaml) => (
             200,
             serde_json::json!({
-                "format": "yaml",
+                "format": format,
                 "policy_yaml": policy_yaml
             }),
         ),
@@ -1980,6 +1983,23 @@ mod tests {
         let body: serde_json::Value = serde_json::from_str(body).unwrap();
         assert_eq!(body["format"], "yaml");
         assert!(body["policy_yaml"].as_str().unwrap().contains("version: 1"));
+    }
+
+    #[tokio::test]
+    async fn current_policy_route_labels_cedar_source_as_cedar() {
+        let source = "permit (principal, action, resource);\n".to_string();
+        let ctx = PolicyLocalContext::new(
+            Some(openshell_policy::cedar_sandbox_policy(source.clone()).unwrap()),
+            None,
+            None,
+            AgentProposals::new(true),
+            test_workspace_rx(),
+        );
+
+        let (status, payload) = route_request(&ctx, "GET", ROUTE_POLICY_CURRENT, &[]).await;
+        assert_eq!(status, 200);
+        assert_eq!(payload["format"], "cedar");
+        assert_eq!(payload["policy_yaml"], source);
     }
 
     #[test]

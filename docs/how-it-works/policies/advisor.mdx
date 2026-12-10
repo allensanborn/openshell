@@ -286,7 +286,7 @@ The agent uses these endpoints at `http://policy.local`:
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /v1/policy/current` | Returns the sandbox's effective policy as YAML. |
+| `GET /v1/policy/current` | Returns the sandbox's effective policy in `policy_yaml`, with `format` set to `yaml`, or to `cedar` when the sandbox's policy is written in Cedar and the field holds its Cedar source. |
 | `GET /v1/denials?last=10` | Returns recent denials as log lines, newest first, with query strings redacted. `last` defaults to 10 and can be up to 100. |
 | `POST /v1/proposals` | Submits proposals. The response lists the IDs of accepted proposals and the reasons for any that were refused. |
 | `GET /v1/proposals/{chunk_id}` | Returns a proposal's status: `pending`, `approved`, or `rejected`. |
