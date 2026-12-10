@@ -2269,7 +2269,7 @@ where
             crate::l7::rest::RestProvider::default()
                 .deny_with_redacted_target(
                     &req,
-                    &ctx.policy_name,
+                    deny_policy_name(&decision, ctx),
                     &decision.reason,
                     client,
                     Some(&redacted_target),
@@ -2287,6 +2287,17 @@ pub(crate) fn select_l7_config_for_path<'a>(
     path: &str,
 ) -> Option<&'a L7EndpointConfig> {
     openshell_core::endpoint_path::select_most_specific(configs, path, |config| &config.path)
+}
+
+/// The policy a deny response names: the single policy that decided the
+/// request, as its OCSF record names it, or the connection's policy when none
+/// or several did. Without this, a Cedar `forbid` that denied a request was
+/// reported as the `NetworkConnect` permit that opened the connection.
+fn deny_policy_name<'a>(decision: &'a L7Decision, ctx: &'a L7EvalContext) -> &'a str {
+    match decision.rule_name() {
+        "-" => &ctx.policy_name,
+        name => name,
+    }
 }
 
 /// Firewall rule naming the connection's policy for an L7 record that no
@@ -3156,7 +3167,7 @@ where
             provider
                 .deny_with_redacted_target(
                     &req,
-                    &ctx.policy_name,
+                    deny_policy_name(&decision, ctx),
                     reason,
                     client,
                     Some(&redacted_target),
@@ -3676,7 +3687,7 @@ where
             crate::l7::rest::RestProvider::default()
                 .deny_with_redacted_target(
                     &req,
-                    &ctx.policy_name,
+                    deny_policy_name(&decision, ctx),
                     reason,
                     client,
                     Some(&redacted_target),
@@ -4071,7 +4082,7 @@ where
             crate::l7::rest::RestProvider::default()
                 .deny_with_redacted_target(
                     &req,
-                    &ctx.policy_name,
+                    deny_policy_name(&decision, ctx),
                     reason,
                     client,
                     Some(&redacted_target),
@@ -13932,6 +13943,115 @@ network_policies:
                 (serde_json::json!("PUT"), serde_json::json!("b_write")),
                 (serde_json::json!("POST"), serde_json::json!("-")),
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn l7_deny_response_names_the_deciding_policy_not_the_connection_policy() {
+        use tracing::instrument::WithSubscriber as _;
+        use tracing_subscriber::layer::SubscriberExt as _;
+
+        // The connection opens under a_read; b_guard's deny rule decides the POST.
+        let data = r#"
+network_policies:
+  a_read:
+    name: a_read
+    endpoints:
+      - host: api.example.test
+        port: 8080
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: /item }
+    binaries:
+      - { path: /usr/bin/curl }
+  b_guard:
+    name: b_guard
+    endpoints:
+      - host: api.example.test
+        port: 8080
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+        deny_rules:
+          - method: POST
+            path: /item
+    binaries:
+      - { path: /usr/bin/curl }
+"#;
+        let engine = OpaEngine::from_strings(TEST_POLICY, data).unwrap();
+        let input = NetworkInput {
+            host: "api.example.test".into(),
+            port: 8080,
+            binary_path: PathBuf::from("/usr/bin/curl"),
+            binary_sha256: "unused".into(),
+            ancestors: vec![],
+            cmdline_paths: vec![],
+        };
+        let (endpoint_config, generation) = engine
+            .query_endpoint_config_with_generation(&input)
+            .unwrap();
+        let config = crate::l7::parse_l7_config(&endpoint_config.unwrap()).unwrap();
+        let tunnel_engine = engine.clone_engine_for_tunnel(generation).unwrap();
+        let ctx = L7EvalContext {
+            host: "api.example.test".into(),
+            port: 8080,
+            request_default_port: Some(8080),
+            policy_name: "a_read".into(),
+            binary_path: "/usr/bin/curl".into(),
+            ..Default::default()
+        };
+        let capture = openshell_ocsf::test_support::OcsfCapture::default();
+        let subscriber = tracing_subscriber::registry().with(capture.clone());
+        let (mut app, mut relay_client) = tokio::io::duplex(8192);
+        let (mut relay_upstream, _upstream) = tokio::io::duplex(8192);
+        let relay = tokio::spawn(
+            async move {
+                relay_with_inspection(
+                    &config,
+                    tunnel_engine,
+                    &mut relay_client,
+                    &mut relay_upstream,
+                    &ctx,
+                )
+                .await
+            }
+            .with_subscriber(subscriber),
+        );
+
+        app.write_all(
+            b"POST /item HTTP/1.1\r\nHost: api.example.test\r\nContent-Length: 0\r\n\r\n",
+        )
+        .await
+        .unwrap();
+        let mut response = Vec::new();
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            app.read_to_end(&mut response),
+        )
+        .await;
+        drop(app);
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(1), relay).await;
+
+        let response = String::from_utf8_lossy(&response);
+        assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+        let (_, body) = response.split_once("\r\n\r\n").expect("response body");
+        let body: serde_json::Value = serde_json::from_str(body).expect("JSON body");
+
+        let logged_rule = capture
+            .json_events()
+            .into_iter()
+            .find(|record| {
+                record["message"]
+                    .as_str()
+                    .is_some_and(|message| message.starts_with("L7_REQUEST deny"))
+            })
+            .map(|record| record["firewall_rule"]["name"].clone())
+            .expect("deny record");
+        assert_eq!(logged_rule, serde_json::json!("b_guard"));
+        assert_eq!(
+            body["policy"], logged_rule,
+            "the response must name the policy the log names"
         );
     }
 
