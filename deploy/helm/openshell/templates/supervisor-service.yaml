@@ -13,6 +13,11 @@ metadata:
     {{- include "openshell.labels" . | nindent 4 }}
     app.kubernetes.io/component: supervisor
 spec:
+  {{- with .Values.supervisor.service }}
+  {{- if .clusterIP }}
+  clusterIP: {{ .clusterIP | quote }}
+  {{- end }}
+  {{- end }}
   selector:
     {{- include "openshell.supervisorSelectorLabels" . | nindent 4 }}
   ports:

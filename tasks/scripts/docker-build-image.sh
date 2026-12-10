@@ -49,6 +49,9 @@ required_prebuilt_binaries() {
 		supervisor|supervisor-sideload|supervisor-output)
 			echo "openshell-supervisor"
 			;;
+		node)
+			echo "openshell-node openshell-node-vm-init openshell-sandbox"
+			;;
 	esac
 }
 
@@ -127,6 +130,12 @@ case "${TARGET}" in
     IMAGE_NAME="openshell/supervisor"
     DOCKER_TARGET="supervisor"
     DOCKERFILE="deploy/docker/Dockerfile.supervisor"
+    ;;
+  node)
+    IS_FINAL_IMAGE=1
+    IMAGE_NAME="openshell/node"
+    DOCKER_TARGET="node"
+    DOCKERFILE="deploy/docker/Dockerfile.node"
     ;;
   *)
     echo "Error: unsupported target '${TARGET}'" >&2

@@ -94,8 +94,11 @@ components_for_target() {
     supervisor|supervisor-output)
       echo "supervisor"
       ;;
+    node)
+      echo "node node-vm-init sandbox"
+      ;;
     all)
-      echo "gateway driver-docker driver-podman sandbox supervisor"
+      echo "gateway driver-docker driver-podman sandbox supervisor node node-vm-init"
       ;;
     *)
       usage
@@ -130,6 +133,16 @@ resolve_component() {
       crate=openshell-supervisor
       binary=openshell-supervisor
       target_libc=gnu
+      ;;
+    node)
+      crate=openshell-node
+      binary=openshell-node
+      target_libc=gnu
+      ;;
+    node-vm-init)
+      crate=openshell-node-vm-init
+      binary=openshell-node-vm-init
+      target_libc=musl
       ;;
     *)
       echo "unsupported binary component: $1" >&2
@@ -180,8 +193,8 @@ build_component_for_arch() {
   features="${EXTRA_CARGO_FEATURES:-}"
   if [[ "$component" == "gateway" ]]; then
     features="${features} vendored-z3"
-  elif [[ "$component" == driver-* ]]; then
-    # The drivers define neither feature.
+  elif [[ "$component" == driver-* || "$component" == "node" || "$component" == "node-vm-init" ]]; then
+    # These binaries do not define the gateway/supervisor optional features.
     features=""
   fi
   current_host_os="$(host_os)"

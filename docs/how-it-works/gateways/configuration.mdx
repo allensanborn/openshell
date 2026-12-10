@@ -1805,6 +1805,43 @@ releasing a sandbox Pod. Your cluster CNI must enforce ingress and egress
 `NetworkPolicy` in every sandbox namespace; the Kubernetes API does not verify
 enforcement.
 
+#### OpenShell node scheduler (`scheduler = "openshell"`)
+
+By default the Kubernetes driver schedules sandboxes as Kubernetes Pods
+(`scheduler = "kubernetes"`). Set `scheduler = "openshell"` to schedule
+sandboxes directly onto `openshell-node` DaemonSet daemons over mutually
+authenticated TLS, using the gateway's shared supervisor pool and gateway
+placement persistence.
+
+This mode requires `supervisor_topology = "gateway"`, a configured
+`shared_supervisor`, a fixed IPv4 `supervisor.service.clusterIP` matching
+`node.supervisor_endpoints`, and `[openshell.drivers.kubernetes.node]`. It does
+not support `warm_pool.enabled = true`.
+
+```toml
+[openshell.drivers.kubernetes]
+supervisor_topology = "gateway"
+scheduler = "openshell"
+
+[openshell.drivers.kubernetes.node]
+service_name = "openshell-node"
+port = 7700
+supervisor_endpoints = ["10.96.239.10:7443"]
+
+[openshell.drivers.kubernetes.node.tls]
+certificate = "/etc/openshell/node-client-tls/tls.crt"
+private_key = "/etc/openshell/node-client-tls/tls.key"
+ca = "/etc/openshell/node-client-tls/ca.crt"
+server_name = "openshell-node"
+```
+
+When `service_name` is set, the gateway watches Kubernetes `EndpointSlice`
+resources in `service_namespace` (defaulting to the driver `namespace`) for
+ready `openshell-node` Pods. You can also configure `dns` or `static_nodes`
+instead of `service_name`. Use the opt-in umbrella chart
+`deploy/helm/openshell-node` to deploy the DaemonSet, headless Service,
+`EndpointSlice` RBAC, and gateway configuration together.
+
 #### Experimental warm capacity
 
 Warm pooling is disabled by default. Set `warm_pool.enabled = true` on every

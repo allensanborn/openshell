@@ -276,6 +276,8 @@ async fn main() -> Result<()> {
             warm_pool: openshell_driver_kubernetes::config::WarmPoolSettings::default(),
             supervisor_topology: None,
             shared_supervisor: None,
+            scheduler: openshell_driver_kubernetes::KubernetesScheduler::Kubernetes,
+            node: None,
             allow_driver_config: args.admission_config_json.allow_driver_config,
             resource_admission: args.admission_config_json.resource_admission.clone(),
             workspace_mode: args.workspace_mode,

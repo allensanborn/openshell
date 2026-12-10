@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Local Kubernetes (`kind`) development loop for `openshell-node` from this checkout.
+
+["node:dev:up"]
+description = "Create a local kind cluster exposing /dev/kvm and /dev/net/tun plus node-control mTLS Secrets"
+run = "tasks/scripts/node-dev.sh up"
+
+["node:dev:deploy"]
+description = "Build gateway, supervisor, and openshell-node images from this branch, load into kind, and install deploy/helm/openshell-node"
+run = "tasks/scripts/node-dev.sh deploy"
+
+["node:dev:proxy"]
+description = "Port-forward the gateway from the local kind cluster to localhost"
+run = "tasks/scripts/node-dev.sh proxy"
+
+["node:dev:smoke"]
+description = "Create, verify, and delete a sandbox end-to-end against the local kind openshell-node deployment"
+run = "tasks/scripts/node-dev.sh smoke"
+
+["node:dev:down"]
+description = "Delete the local openshell-node kind cluster"
+run = "tasks/scripts/node-dev.sh down"

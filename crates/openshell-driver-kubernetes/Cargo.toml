@@ -18,6 +18,9 @@ path = "src/main.rs"
 openshell-crypto = { workspace = true, features = ["tls-kube"] }
 openshell-core = { path = "../openshell-core", default-features = false, features = ["jwt", "otel", "clap"] }
 openshell-isolation-interface = { path = "../openshell-isolation-interface" }
+openshell-node-backend-interface = { path = "../openshell-node-backend-interface" }
+openshell-node-proto = { path = "../openshell-node-proto" }
+openshell-node-scheduler = { path = "../openshell-node-scheduler" }
 openshell-sandbox-backend = { path = "../openshell-sandbox-backend" }
 openshell-supervisor-control = { path = "../openshell-supervisor-control" }
 openshell-otel = { path = "../openshell-otel" }

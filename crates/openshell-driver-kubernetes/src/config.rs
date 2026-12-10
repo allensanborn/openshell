@@ -223,6 +223,103 @@ pub enum SupervisorTopology {
     Workspace,
 }
 
+/// Which scheduler places sandboxes for the Kubernetes compute driver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KubernetesScheduler {
+    /// Standard Kubernetes Pod/CRD scheduling.
+    #[default]
+    Kubernetes,
+    /// `OpenShell`'s in-process node scheduler (`openshell-node-scheduler`)
+    /// placing sandboxes directly onto `openshell-node` `DaemonSet` daemons.
+    Openshell,
+}
+
+/// Configuration for `[openshell.drivers.kubernetes.node]` when
+/// `scheduler = "openshell"`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KubernetesNodeConfig {
+    /// Headless Service selecting `openshell-node` `DaemonSet` Pods, discovered
+    /// via Kubernetes `EndpointSlice` watches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_name: Option<String>,
+    /// Namespace of `service_name`. Defaults to the driver's `namespace`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_namespace: Option<String>,
+    /// Optional DNS name resolved periodically when not using `EndpointSlice`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns: Option<String>,
+    /// Static `openshell-node` addresses.
+    #[serde(default)]
+    pub static_nodes: Vec<openshell_node_scheduler::config::StaticNode>,
+    /// TCP port of the `openshell-node` gRPC server.
+    #[serde(default = "default_node_port")]
+    pub port: u16,
+    /// mTLS credentials for authenticating with `openshell-node` daemons.
+    pub tls: openshell_node_scheduler::config::NodeTlsConfig,
+    /// Logical authority of the shared supervisor's routed listener.
+    #[serde(default = "default_node_supervisor_authority")]
+    pub supervisor_authority: String,
+    /// IPv4 `ClusterIP:port` endpoints guests dial to reach the shared
+    /// supervisor. Every node fence allows exactly these endpoints.
+    pub supervisor_endpoints: Vec<std::net::SocketAddr>,
+    #[serde(default)]
+    pub rpc_timeouts: openshell_node_scheduler::config::RpcTimeouts,
+    #[serde(default)]
+    pub defaults: openshell_node_scheduler::config::SandboxDefaults,
+    #[serde(default)]
+    pub limits: openshell_node_scheduler::config::SandboxLimits,
+    #[serde(default)]
+    pub scheduling: openshell_node_scheduler::config::SchedulingConfig,
+    /// Log level for `openshell-sandbox` inside guests when the sandbox does
+    /// not override it.
+    #[serde(default = "default_node_sandbox_log_level")]
+    pub sandbox_log_level: String,
+}
+
+const fn default_node_port() -> u16 {
+    7700
+}
+
+fn default_node_supervisor_authority() -> String {
+    "openshell-shared-supervisor".to_string()
+}
+
+fn default_node_sandbox_log_level() -> String {
+    "info".to_string()
+}
+
+impl KubernetesNodeConfig {
+    /// Convert into the runtime-neutral [`openshell_node_scheduler::config::NodeSchedulerConfig`].
+    #[must_use]
+    pub fn to_scheduler_config(
+        &self,
+        default_image: String,
+        admission: openshell_core::resource_admission::DriverAdmissionConfig,
+    ) -> openshell_node_scheduler::config::NodeSchedulerConfig {
+        openshell_node_scheduler::config::NodeSchedulerConfig {
+            default_image,
+            supervisor: openshell_node_scheduler::config::SupervisorEndpointConfig {
+                authority: self.supervisor_authority.clone(),
+                endpoints: self.supervisor_endpoints.clone(),
+            },
+            nodes: openshell_node_scheduler::config::NodesConfig {
+                static_nodes: self.static_nodes.clone(),
+                dns: self.dns.clone(),
+                port: self.port,
+                tls: self.tls.clone(),
+                rpc_timeouts: self.rpc_timeouts.clone(),
+            },
+            defaults: self.defaults.clone(),
+            limits: self.limits.clone(),
+            scheduling: self.scheduling.clone(),
+            sandbox_log_level: self.sandbox_log_level.clone(),
+            admission,
+        }
+    }
+}
+
 /// The supervisor Helm deploys for the gateway topology.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -365,6 +462,12 @@ pub struct KubernetesComputeConfig {
     /// Shared supervisor connection rendered by Helm with the gateway topology.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shared_supervisor: Option<SharedSupervisorConfig>,
+    /// Sandbox scheduler backend (`kubernetes` default, or `openshell` for
+    /// `openshell-node` host daemons).
+    pub scheduler: KubernetesScheduler,
+    /// Node-scheduler settings required when `scheduler = "openshell"`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node: Option<KubernetesNodeConfig>,
     /// Permit caller-supplied driver JSON. Does not waive resource admission.
     pub allow_driver_config: bool,
     /// Operator-owned external attachment approval policy.
@@ -577,6 +680,8 @@ impl Default for KubernetesComputeConfig {
             warm_pool: WarmPoolSettings::default(),
             supervisor_topology: None,
             shared_supervisor: None,
+            scheduler: KubernetesScheduler::Kubernetes,
+            node: None,
             workspace_mode: WorkspaceMode::default(),
             allow_driver_config: false,
             resource_admission:
@@ -658,6 +763,7 @@ impl KubernetesComputeConfig {
         self.validate_bootstrap_windows()?;
         self.validate_warm_pools()?;
         self.validate_supervisor_topology()?;
+        self.validate_node_scheduler()?;
         self.validate_workspace_mode()?;
         self.validate_provider_spiffe_workload_api_socket_path()?;
         self.validate_sandbox_identity_config()?;
@@ -719,6 +825,59 @@ impl KubernetesComputeConfig {
                             .into(),
                     );
                 }
+                Ok(())
+            }
+        }
+    }
+
+    /// Validate `scheduler = "openshell"` and `[openshell.drivers.kubernetes.node]`.
+    pub fn validate_node_scheduler(&self) -> Result<(), String> {
+        match self.scheduler {
+            KubernetesScheduler::Kubernetes => {
+                if self.node.is_some() {
+                    return Err(
+                        "kubernetes.node configuration requires scheduler = \"openshell\"".into(),
+                    );
+                }
+                Ok(())
+            }
+            KubernetesScheduler::Openshell => {
+                if self.supervisor_topology != Some(SupervisorTopology::Gateway)
+                    || self.shared_supervisor.is_none()
+                {
+                    return Err(
+                        "scheduler = \"openshell\" requires supervisor_topology = \"gateway\" and shared_supervisor"
+                            .into(),
+                    );
+                }
+                if self.warm_pool.enabled {
+                    return Err(
+                        "scheduler = \"openshell\" does not support Kubernetes warm_pool".into(),
+                    );
+                }
+                let node = self.node.as_ref().ok_or_else(|| {
+                    "scheduler = \"openshell\" requires [openshell.drivers.kubernetes.node]"
+                        .to_string()
+                })?;
+                if let Some(ref service_name) = node.service_name
+                    && !is_dns_label(service_name)
+                {
+                    return Err("node.service_name must be a valid Kubernetes DNS label".into());
+                }
+                if let Some(ref ns) = node.service_namespace
+                    && !is_dns_label(ns)
+                {
+                    return Err(
+                        "node.service_namespace must be a valid Kubernetes DNS label".into(),
+                    );
+                }
+                let external_discovery = node.service_name.is_some();
+                let admission = openshell_core::resource_admission::DriverAdmissionConfig {
+                    allow_driver_config: self.allow_driver_config,
+                    resource_admission: self.resource_admission.clone(),
+                };
+                node.to_scheduler_config(self.default_image.clone(), admission)
+                    .validate(external_discovery)?;
                 Ok(())
             }
         }
@@ -2459,5 +2618,56 @@ mod tests {
         assert!(al.insert("ns2".to_string()));
         assert!(al.read().contains("ns2"));
         assert!(al.remove("ns1"));
+    }
+
+    fn sample_node_config() -> KubernetesNodeConfig {
+        KubernetesNodeConfig {
+            service_name: Some("openshell-node".into()),
+            service_namespace: Some("openshell".into()),
+            dns: None,
+            static_nodes: Vec::new(),
+            port: 7700,
+            tls: openshell_node_scheduler::config::NodeTlsConfig {
+                certificate: "/etc/openshell/node-tls/tls.crt".into(),
+                private_key: "/etc/openshell/node-tls/tls.key".into(),
+                ca: "/etc/openshell/node-tls/ca.crt".into(),
+                server_name: "openshell-node".into(),
+            },
+            supervisor_authority: "openshell-shared-supervisor".into(),
+            supervisor_endpoints: vec!["10.96.0.10:7443".parse().unwrap()],
+            rpc_timeouts: openshell_node_scheduler::config::RpcTimeouts::default(),
+            defaults: openshell_node_scheduler::config::SandboxDefaults::default(),
+            limits: openshell_node_scheduler::config::SandboxLimits::default(),
+            scheduling: openshell_node_scheduler::config::SchedulingConfig::default(),
+            sandbox_log_level: "info".into(),
+        }
+    }
+
+    #[test]
+    fn node_scheduler_validation_enforces_prerequisites() {
+        // node config without scheduler=openshell is rejected.
+        let mut cfg = KubernetesComputeConfig {
+            node: Some(sample_node_config()),
+            ..KubernetesComputeConfig::default()
+        };
+        assert!(cfg.validate_configuration().is_err());
+
+        // scheduler=openshell without gateway shared supervisor is rejected.
+        cfg.scheduler = KubernetesScheduler::Openshell;
+        assert!(cfg.validate_configuration().is_err());
+
+        // With gateway shared supervisor, it passes.
+        cfg.supervisor_topology = Some(SupervisorTopology::Gateway);
+        cfg.shared_supervisor = Some(SharedSupervisorConfig {
+            service_name: "openshell-supervisor".into(),
+            service_namespace: "openshell".into(),
+            runtime_port: 7443,
+            token_secret_name: "openshell-supervisor-token".into(),
+        });
+        assert!(cfg.validate_configuration().is_ok());
+
+        // warm_pool with scheduler=openshell is rejected.
+        cfg.warm_pool.enabled = true;
+        assert!(cfg.validate_configuration().is_err());
     }
 }

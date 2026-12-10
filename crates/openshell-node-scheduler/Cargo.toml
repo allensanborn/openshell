@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "openshell-node-scheduler"
+description = "Runtime-neutral scheduler and node-control ComputeDriver engine for OpenShell node daemons"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["firecracker"]
+firecracker = ["dep:openshell-node-backend-firecracker"]
+
+[dependencies]
+anyhow = { workspace = true }
+futures = { workspace = true }
+openshell-core = { path = "../openshell-core" }
+openshell-crypto = { workspace = true }
+openshell-isolation-interface = { path = "../openshell-isolation-interface" }
+openshell-node-backend-firecracker = { path = "../openshell-node-backend-firecracker", optional = true }
+openshell-node-backend-interface = { path = "../openshell-node-backend-interface" }
+openshell-node-common = { path = "../openshell-node-common" }
+openshell-node-proto = { path = "../openshell-node-proto" }
+openshell-sandbox-backend = { path = "../openshell-sandbox-backend" }
+openshell-supervisor-control = { path = "../openshell-supervisor-control" }
+prost = { workspace = true }
+rcgen = { workspace = true }
+rustls = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+tonic = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="680" viewBox="0 0 1160 680" role="img" aria-labelledby="title desc">
+  <title id="title">OpenShell node architecture</title>
+  <desc id="desc">Clients connect to the gateway, which runs openshell-node-scheduler in-process and stores placements in the gateway database. The scheduler discovers openshell-node DaemonSet peers via EndpointSlices and manages Firecracker microVMs over mTLS with no per-sandbox Kubernetes API writes. An nftables fence blocks direct guest egress and routes guest traffic exclusively to the shared supervisor ClusterIP, which enforces policy and proxies approved egress to external services.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#579000"/>
+    </marker>
+    <style>
+      .section { font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; letter-spacing: .08em; }
+      .label { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+      .label-white { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #ffffff; }
+      .small { font: 500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .small-light { font: 500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #d1d5db; }
+      .tiny { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; letter-spacing: .04em; }
+      .tiny-green { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #4d7c0f; letter-spacing: .04em; }
+      .tiny-red { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #b91c1c; letter-spacing: .04em; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; }
+      .soft { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 2; }
+      .node-panel { fill: #f8fafc; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 10 7; }
+      .trusted { fill: #eff6ff; stroke: #3b82f6; stroke-width: 2.5; }
+      .green { fill: #f2f9e8; stroke: #76b900; stroke-width: 2.5; }
+      .vm-box { fill: #ffffff; stroke: #76b900; stroke-width: 3; stroke-dasharray: 10 7; }
+      .dark { fill: #1f2937; stroke: #111827; stroke-width: 2; }
+      .line { fill: none; stroke: #334155; stroke-width: 2.5; marker-end: url(#arrow); }
+      .bidir { fill: none; stroke: #334155; stroke-width: 2.5; marker-start: url(#arrow); marker-end: url(#arrow); }
+      .flow { fill: none; stroke: #579000; stroke-width: 3; marker-end: url(#arrow-green); }
+      .blocked { fill: none; stroke: #c2413b; stroke-width: 2.5; stroke-dasharray: 8 7; }
+    </style>
+  </defs>
+
+  <rect width="1160" height="680" rx="20" fill="#ffffff"/>
+
+  <!-- Top Row: Clients & External Services -->
+  <rect x="40" y="34" width="290" height="58" rx="14" class="soft"/>
+  <text x="185" y="69" text-anchor="middle" class="label">CLI · SDK · TUI</text>
+
+  <rect x="580" y="34" width="280" height="58" rx="14" class="soft"/>
+  <text x="720" y="69" text-anchor="middle" class="label">External Services</text>
+
+  <!-- Gateway Deployment -->
+  <text x="45" y="142" class="section">GATEWAY</text>
+  <rect x="40" y="156" width="290" height="444" rx="18" class="soft"/>
+
+  <!-- Client -> Gateway arrow -->
+  <path d="M 245 92 V 180" class="line"/>
+
+  <rect x="65" y="184" width="240" height="86" rx="14" class="trusted"/>
+  <text x="185" y="220" text-anchor="middle" class="label">openshell-gateway</text>
+  <text x="185" y="246" text-anchor="middle" class="small">API · auth · supervision</text>
+
+  <path d="M 185 274 V 326" class="bidir"/>
+  <text x="198" y="305" class="tiny">IN-PROCESS</text>
+
+  <rect x="65" y="330" width="240" height="106" rx="14" class="green"/>
+  <text x="185" y="366" text-anchor="middle" class="label">Node Scheduler</text>
+  <text x="185" y="392" text-anchor="middle" class="small">EndpointSlice discovery</text>
+  <text x="185" y="414" text-anchor="middle" class="small">placement · fence checks</text>
+
+  <path d="M 185 440 V 486" class="bidir"/>
+
+  <rect x="65" y="490" width="240" height="84" rx="14" class="box"/>
+  <text x="185" y="526" text-anchor="middle" class="label">Gateway DB</text>
+  <text x="185" y="551" text-anchor="middle" class="small">placements · launch secrets</text>
+
+  <!-- Shared Supervisor Deployment -->
+  <text x="485" y="142" class="section">SHARED SUPERVISOR</text>
+  <rect x="480" y="156" width="640" height="142" rx="18" class="trusted"/>
+
+  <rect x="505" y="184" width="280" height="86" rx="14" class="box"/>
+  <text x="645" y="220" text-anchor="middle" class="label">openshell-supervisor</text>
+  <text x="645" y="246" text-anchor="middle" class="small">policy · credentials · egress proxy</text>
+
+  <path d="M 848 227 H 790" class="flow"/>
+
+  <rect x="852" y="184" width="244" height="86" rx="14" class="green"/>
+  <text x="974" y="218" text-anchor="middle" class="label">Supervisor Service</text>
+  <text x="974" y="244" text-anchor="middle" class="small">fixed ClusterIP · TCP 7443</text>
+
+  <!-- Gateway <-> Supervisor -->
+  <path d="M 309 227 H 476" class="bidir"/>
+  <text x="392" y="214" text-anchor="middle" class="tiny">ASSIGNMENTS</text>
+  <text x="392" y="247" text-anchor="middle" class="tiny">STATUS</text>
+
+  <!-- Supervisor -> External Services -->
+  <path d="M 720 184 V 96" class="flow"/>
+  <text x="734" y="132" class="tiny-green">APPROVED EGRESS</text>
+
+  <!-- Worker Node (DaemonSet) -->
+  <text x="485" y="366" class="section">WORKER NODE (DAEMONSET)</text>
+  <rect x="480" y="380" width="640" height="220" rx="18" class="node-panel"/>
+
+  <rect x="505" y="408" width="255" height="164" rx="14" class="box"/>
+  <text x="632" y="446" text-anchor="middle" class="label">openshell-node</text>
+  <text x="632" y="476" text-anchor="middle" class="small">OCI cache · ext4 disks</text>
+  <text x="632" y="502" text-anchor="middle" class="small">TAP + nftables fence</text>
+  <text x="632" y="528" text-anchor="middle" class="small">Firecracker backend</text>
+  <text x="632" y="553" text-anchor="middle" class="tiny">PLUGGABLE RUNTIME</text>
+
+  <!-- Scheduler <-> openshell-node -->
+  <path d="M 309 422 H 501" class="bidir"/>
+  <text x="405" y="408" text-anchor="middle" class="tiny">mTLS gRPC</text>
+  <text x="405" y="444" text-anchor="middle" class="small">openshell.node.v1</text>
+
+  <!-- openshell-node -> Firecracker microVM -->
+  <path d="M 760 490 H 832" class="line"/>
+  <text x="796" y="476" text-anchor="middle" class="tiny">BOOT /</text>
+  <text x="796" y="509" text-anchor="middle" class="tiny">VSOCK</text>
+
+  <!-- Firecracker microVM -->
+  <rect x="836" y="402" width="260" height="176" rx="16" class="vm-box"/>
+  <text x="966" y="427" text-anchor="middle" class="tiny-green">FIRECRACKER MICROVM</text>
+
+  <rect x="856" y="442" width="220" height="52" rx="10" class="trusted"/>
+  <text x="966" y="474" text-anchor="middle" class="label">openshell-sandbox</text>
+
+  <rect x="856" y="508" width="220" height="54" rx="10" class="dark"/>
+  <text x="966" y="541" text-anchor="middle" class="label-white">Agent / Workload</text>
+
+  <!-- MicroVM -> Supervisor Service -->
+  <path d="M 974 402 V 274" class="flow"/>
+  <text x="988" y="336" class="tiny-green">ROUTED TLS</text>
+  <text x="988" y="354" class="small">ClusterIP :7443</text>
+
+  <!-- Direct egress blocked -->
+  <path d="M 966 578 V 618" class="blocked"/>
+  <line x1="956" y1="618" x2="976" y2="638" stroke="#c2413b" stroke-width="3"/>
+  <line x1="976" y1="618" x2="956" y2="638" stroke="#c2413b" stroke-width="3"/>
+  <text x="966" y="660" text-anchor="middle" class="tiny-red">DIRECT EGRESS BLOCKED</text>
+</svg>

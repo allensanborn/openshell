@@ -5026,6 +5026,9 @@ dependencies = [
  "openshell-core",
  "openshell-crypto",
  "openshell-isolation-interface",
+ "openshell-node-backend-interface",
+ "openshell-node-proto",
+ "openshell-node-scheduler",
  "openshell-otel",
  "openshell-otel-test-support",
  "openshell-policy",
@@ -5333,6 +5336,136 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tokio",
+]
+
+[[package]]
+name = "openshell-node"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "flate2",
+ "futures",
+ "hex",
+ "libc",
+ "nix 0.29.0",
+ "oci-client",
+ "openshell-crypto",
+ "openshell-node-backend-firecracker",
+ "openshell-node-backend-interface",
+ "openshell-node-common",
+ "openshell-node-proto",
+ "prost",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-stream",
+ "toml",
+ "tonic",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "zstd",
+]
+
+[[package]]
+name = "openshell-node-backend-firecracker"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "futures",
+ "nix 0.29.0",
+ "openshell-node-backend-interface",
+ "openshell-node-common",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "openshell-node-backend-interface"
+version = "0.0.0"
+dependencies = [
+ "futures",
+ "nix 0.29.0",
+ "openshell-node-common",
+ "serde",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
+name = "openshell-node-common"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "openshell-node-proto"
+version = "0.0.0"
+dependencies = [
+ "futures",
+ "hyper-util",
+ "openshell-core",
+ "openshell-crypto",
+ "prost",
+ "protoc-bin-vendored",
+ "rcgen",
+ "rustls",
+ "rustls-webpki",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+ "tower",
+ "tracing",
+]
+
+[[package]]
+name = "openshell-node-scheduler"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "futures",
+ "openshell-core",
+ "openshell-crypto",
+ "openshell-isolation-interface",
+ "openshell-node-backend-firecracker",
+ "openshell-node-backend-interface",
+ "openshell-node-common",
+ "openshell-node-proto",
+ "openshell-sandbox-backend",
+ "openshell-supervisor-control",
+ "prost",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "openshell-node-vm-init"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "nix 0.29.0",
+ "openshell-node-common",
 ]
 
 [[package]]
