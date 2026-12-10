@@ -215,6 +215,18 @@ pub fn prepare_socket(base: &Path) -> Result<LaunchDir> {
         },
     )?;
     let socket = dir.path().join(SOCKET_NAME);
+    // Unix socket paths have a platform limit (104 bytes on macOS, 108 on
+    // Linux). Check it here, where the directory that sets the length is known,
+    // so the error says what to shorten instead of failing inside the driver.
+    if std::os::unix::net::SocketAddr::from_pathname(&socket).is_err() {
+        return Err(Error::execution(format!(
+            "compute driver socket path '{}' is {} bytes, longer than this platform allows for a \
+             Unix socket; use a shorter state directory, for example by setting XDG_STATE_HOME \
+             (the socket is created under $XDG_STATE_HOME/openshell/run)",
+            socket.display(),
+            socket.as_os_str().len()
+        )));
+    }
     Ok(LaunchDir {
         dir: Some(dir),
         socket,

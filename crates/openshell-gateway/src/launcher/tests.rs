@@ -303,6 +303,24 @@ fn a_launch_directory_is_removed_unless_it_is_kept() {
 }
 
 #[test]
+fn a_socket_path_too_long_for_the_platform_is_refused_with_a_hint() {
+    let dir = tempfile::tempdir().unwrap();
+    // Long enough to pass the 104/108-byte Unix socket limit on any platform.
+    let base = dir.path().join("s".repeat(120));
+
+    let error = prepare_socket(&base)
+        .err()
+        .expect("a socket path over the platform limit is an error");
+
+    assert!(error.to_string().contains("XDG_STATE_HOME"), "{error}");
+    assert_eq!(
+        std::fs::read_dir(&base).unwrap().count(),
+        0,
+        "a refused launch left its directory behind"
+    );
+}
+
+#[test]
 fn a_launch_that_cannot_spawn_leaves_no_directory_behind() {
     let dir = tempfile::tempdir().unwrap();
     let base = dir.path().join("run");
