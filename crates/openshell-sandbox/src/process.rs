@@ -2180,6 +2180,53 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[allow(unsafe_code)]
+    fn policy_without_paths_can_still_execute_its_entrypoint() {
+        let root = tempfile::tempdir_in("/tmp").unwrap();
+        let certificate = root.path().join("ca.crt");
+        let bundle = root.path().join("ca-bundle.crt");
+        for path in [&certificate, &bundle] {
+            std::fs::write(path, b"public certificate material").unwrap();
+        }
+
+        // A policy that configures no filesystem paths applies no Landlock
+        // ruleset, so the workload must still be able to exec its entrypoint
+        // after the runtime CA paths are added.
+        let mut policy = policy_with_process(ProcessPolicy::default());
+        policy.landlock = LandlockPolicy {
+            compatibility: openshell_core::policy::LandlockCompatibility::HardRequirement,
+        };
+        let runtime_paths = ca_runtime_read_only_paths(Some(&(certificate, bundle)));
+        let prepared = prepare_child_sandbox(&policy, None, &runtime_paths)
+            .expect("preparing the child sandbox should succeed")
+            .expect("a prepared sandbox");
+
+        match unsafe { fork() }.expect("fork should succeed") {
+            ForkResult::Child => {
+                if sandbox::linux::enforce(prepared).is_err() {
+                    unsafe { libc::_exit(2) };
+                }
+                let program = std::ffi::CString::new("/bin/sh").unwrap();
+                let args = [
+                    program.clone(),
+                    std::ffi::CString::new("-c").unwrap(),
+                    std::ffi::CString::new("exit 0").unwrap(),
+                ];
+                // execv returns only on failure; report 100 + errno.
+                let errno = nix::unistd::execv(&program, &args).unwrap_err() as i32;
+                unsafe { libc::_exit(100 + errno) };
+            }
+            ForkResult::Parent { child } => assert_eq!(
+                waitpid(child, None).expect("waitpid should succeed"),
+                WaitStatus::Exited(child, 0),
+                "exec of the entrypoint must succeed for a policy without filesystem paths \
+                 (exit 100 + errno means exec failed; 113 is EACCES, 2 means enforce failed)"
+            ),
+        }
+    }
+
     #[tokio::test]
     async fn inject_provider_env_skips_supervisor_identity_material() {
         let mut cmd = Command::new("/usr/bin/env");
