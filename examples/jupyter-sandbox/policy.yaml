@@ -12,8 +12,8 @@ landlock:
   compatibility: best_effort
 
 process:
-  run_as_user: jovyan
-  run_as_group: users
+  run_as_user: "1000" # jovyan
+  run_as_group: "100" # users
 
 # The Jupyter service is exposed inbound through the gateway. The notebook
 # does not need outbound network access for this demonstration.

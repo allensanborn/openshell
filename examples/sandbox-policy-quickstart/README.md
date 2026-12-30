@@ -8,12 +8,13 @@ while writes are blocked — all without restarting anything.
 ## Prerequisites
 
 - A running OpenShell gateway
-- Docker daemon running
+- Docker daemon running (the gateway must use Docker; with Podman, build with `podman` and use `localhost/openshell-policy-quickstart:latest`)
 
 ## What's in this example
 
 | File          | Description                                                          |
 | ------------- | -------------------------------------------------------------------- |
+| `Dockerfile`  | Default sandbox image plus `curl`, which the base image lacks        |
 | `policy.yaml` | Complete policy with the same rule, for `sandbox create --policy`    |
 | `demo.sh`     | Automated script that runs the full walkthrough non-interactively    |
 
@@ -21,8 +22,12 @@ while writes are blocked — all without restarting anything.
 
 ### 1. Create a sandbox
 
+The default sandbox image does not include `curl`, so build one that does:
+
 ```bash
-openshell sandbox create --name demo --no-auto-providers
+docker build -t openshell-policy-quickstart:latest examples/sandbox-policy-quickstart
+openshell sandbox create --name demo --no-auto-providers \
+  --from openshell-policy-quickstart:latest
 ```
 
 `--no-auto-providers` skips the provider setup prompt since this
@@ -109,7 +114,7 @@ revision. No restart required — network rules reload while the sandbox runs.
 
 [`policy.yaml`](policy.yaml) contains the same rule in a complete policy. Use
 it to start a new sandbox with the rule in place:
-`openshell sandbox create --name demo --policy examples/sandbox-policy-quickstart/policy.yaml`.
+`openshell sandbox create --name demo --from openshell-policy-quickstart:latest --policy examples/sandbox-policy-quickstart/policy.yaml`.
 Do not apply it to a running sandbox with `openshell policy set`, which
 replaces the entire policy and is rejected if the file drops a filesystem path
 the sandbox already has.

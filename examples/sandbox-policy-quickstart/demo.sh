@@ -18,6 +18,8 @@
 set -euo pipefail
 
 SANDBOX_NAME="policy-demo"
+IMAGE="openshell-policy-quickstart:latest"
+HERE=$(cd "$(dirname "$0")" && pwd)
 SSH_CONFIG=$(mktemp)
 
 cleanup() {
@@ -66,7 +68,8 @@ colorize_logs() {
 }
 
 sandbox_exec() {
-    ssh -F "$SSH_CONFIG" "$SSH_HOST" "$@" 2>&1
+    # ssh re-joins args into one remote shell string, so quote each one.
+    ssh -F "$SSH_CONFIG" "$SSH_HOST" "$(printf '%q ' "$@")" 2>&1
 }
 
 wait_for_ssh() {
@@ -84,8 +87,11 @@ wait_for_ssh() {
 # ------------------------------------------------------------------
 
 step "1/7  Creating sandbox \"${SANDBOX_NAME}\" (default-deny networking)"
+# The default sandbox image has no curl, so build one that does.
+run docker build -q -t "$IMAGE" "$HERE"
 run openshell sandbox create \
     --name "$SANDBOX_NAME" \
+    --from "$IMAGE" \
     --no-auto-providers \
     --no-tty \
     -- echo "sandbox ready"
