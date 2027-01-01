@@ -58,15 +58,16 @@ private-api   1/1     Running   10.42.0.128   ...
 
 ## Verify from a sandbox
 
-Create a sandbox and curl the private API through the proxy. Replace the IP
-with whatever `kubectl get pod` showed above:
+Create a sandbox and curl the private API. The sandbox intercepts outbound
+traffic transparently, so `curl` needs no proxy flags. Use any image that
+includes `curl`, and replace the IP with whatever `kubectl get pod` showed
+above:
 
 ```bash
 openshell sandbox create \
   --from registry.example.com/tools/curl:latest \
   --policy ./private-policy.yaml \
-  -- bash -c \
-  'curl -s --proxytunnel -x http://10.200.0.1:3128 http://10.42.0.128:8080/'
+  -- curl -s http://10.42.0.128:8080/
 ```
 
 Expected output:
@@ -82,8 +83,8 @@ Expected output:
 ```
 
 The proxy allowed the connection because `10.42.0.128` matches the
-`10.42.0.0/16` CIDR in `allowed_ips`. Without that policy field, the same
-request returns `HTTP/1.1 403 Forbidden`.
+`10.42.0.0/16` CIDR in `allowed_ips`. A policy that names no host and omits
+`allowed_ips` is rejected when you create the sandbox.
 
 ## Cleanup
 
