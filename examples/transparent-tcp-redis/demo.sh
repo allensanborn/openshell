@@ -132,10 +132,12 @@ SANDBOX_CREATED=1
 run openshell sandbox create \
     --name "$SANDBOX_NAME" \
     --policy "$POLICY_FILE" \
-    --upload "${CLIENT_FILE}:/sandbox" \
     --no-auto-providers \
     --no-tty \
     -- echo 'sandbox ready'
+
+# `sandbox create --upload` cannot be combined with a command.
+run openshell sandbox upload "$SANDBOX_NAME" "$CLIENT_FILE" /sandbox
 
 printf '\nRunning native Redis commands from the sandbox...\n'
 run openshell sandbox exec \
