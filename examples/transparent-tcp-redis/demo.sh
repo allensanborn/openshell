@@ -134,9 +134,11 @@ run openshell sandbox create \
     --policy "$POLICY_FILE" \
     --no-auto-providers \
     --no-tty \
-    -- echo 'sandbox ready'
+    --detach \
+    -- sleep 600
 
-# `sandbox create --upload` cannot be combined with a command.
+# `sandbox create --upload` cannot be combined with a command, and a sandbox
+# whose command exits is Completed and rejects exec, so detach a long sleep.
 run openshell sandbox upload "$SANDBOX_NAME" "$CLIENT_FILE" /sandbox
 
 printf '\nRunning native Redis commands from the sandbox...\n'
